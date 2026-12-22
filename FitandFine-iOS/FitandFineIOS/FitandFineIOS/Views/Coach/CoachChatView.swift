@@ -113,7 +113,7 @@ struct CoachChatView: View {
                     Text("AI Coach")
                         .font(.title3.bold())
                         .foregroundStyle(.white)
-                    Text("Powered by Claude")
+                    Text("Powered by Gemini")
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.80))
 
