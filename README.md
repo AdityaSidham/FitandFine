@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<a href="https://adityasidham.site/FitandFine.html"><img src=".github/readme/banner.jpg" alt="FitandFine. Nutrition tracking for iOS that adapts to what you actually eat. Built by Aditya Sidham." width="100%"></a>
+<a href="https://adityasidham.site/fitandfine"><img src=".github/readme/banner.jpg" alt="FitandFine. Nutrition tracking for iOS that adapts to what you actually eat. Built by Aditya Sidham." width="100%"></a>
 
 <br>
 
@@ -14,7 +14,7 @@
 ![Celery](https://img.shields.io/badge/Celery-workers-37814A?style=flat-square&logo=celery&logoColor=white&labelColor=0D1424)
 ![Gemini](https://img.shields.io/badge/Gemini-2.0%20Flash-8E75B2?style=flat-square&logo=googlegemini&logoColor=white&labelColor=0D1424)
 
-**[Case study](https://adityasidham.site/FitandFine.html)** &nbsp;|&nbsp; **[Screens](#screens)** &nbsp;|&nbsp; **[Architecture](#architecture)** &nbsp;|&nbsp; **[AI agents](#the-four-ai-agents)** &nbsp;|&nbsp; **[Run it](#getting-started)** &nbsp;|&nbsp; **[API](#api-reference)**
+**[Case study](https://adityasidham.site/fitandfine)** &nbsp;|&nbsp; **[Screens](#screens)** &nbsp;|&nbsp; **[Architecture](#architecture)** &nbsp;|&nbsp; **[AI agents](#the-four-ai-agents)** &nbsp;|&nbsp; **[Run it](#getting-started)** &nbsp;|&nbsp; **[API](#api-reference)**
 
 </div>
 
@@ -26,9 +26,11 @@ It's a native SwiftUI app with a FastAPI backend. Scan a barcode or photograph a
 
 I designed and built all of it, solo: the iOS app, the backend, the data model and the AI layer.
 
-| **&lt;500 ms** | **50,000+** | **85%+** | **4** |
+| **&lt;500 ms** | **14** | **85%+** | **4** |
 |:---:|:---:|:---:|:---:|
-| barcode to food card | USDA food records | label-field accuracy | AI agents |
+| barcode to food card | fields read from a label | label fields correct, in my own testing | AI agents |
+
+<sub>These are my own test results. The label set and per-field scores aren't in this repository yet. In development, with no public build. Foods come from Open Food Facts and USDA's FoodData Central, searched live and then cached.</sub>
 
 <details>
 <summary><b>Table of contents</b></summary>
@@ -100,7 +102,7 @@ flowchart TB
     subgraph BE["FastAPI backend"]
         direction LR
         API[api/v1 routers] --> SVC[Services and agents] --> REPO[Repositories]
-        API -. label-scan jobs .-> CEL[Celery workers]
+        CEL[Celery workers]
     end
     subgraph DATA["Data and models"]
         direction LR
@@ -120,7 +122,7 @@ flowchart TB
 
 - **iOS:** SwiftUI with MVVM plus coordinators for navigation, SwiftData for the offline cache, AVFoundation for the camera, HealthKit for activity and sleep, Swift Charts for analytics.
 - **Backend:** async FastAPI, layered as routers, services and repositories over SQLAlchemy 2.0 and PostgreSQL, with Alembic migrations and Pydantic v2 schemas.
-- **Async work:** label scans can run as Celery jobs on Redis, so the app never waits on a slow model call.
+- **Async work:** the label read runs in its own thread, so the API keeps answering other requests while Gemini works. A Celery task for reprocessing failed scans is written, but no endpoint queues it yet.
 - **Caching:** Redis holds barcode lookups for 72 hours, searches for 6, recommendations for 4 and weekly analyses for 8 days.
 
 <p align="right"><a href="#readme-top">Back to top</a></p>
@@ -131,7 +133,7 @@ Each agent is a service with its own system prompt and JSON output, running on G
 
 | Agent | Service | Input | Output |
 |---|---|---|---|
-| **Label parser** | `label_scan_service.py` | A label photo (Gemini Vision) | Structured nutrition JSON and a confidence score. At 90% or higher it parses as high confidence, from 70% it asks for a review, and below that it asks you to verify. The Celery path auto-saves at 85% or higher. |
+| **Label parser** | `label_scan_service.py` | A label photo (Gemini Vision) | Structured nutrition JSON and a confidence score. At 90% or higher it parses as high confidence, from 70% it asks for a review, and below that it asks you to verify. The app always shows the result as a form you can edit before anything is logged. |
 | **Diet analysis** | `diet_analysis_service.py` | 7 days of logs and the active goal | Findings with severity ratings and an adherence picture |
 | **Recommendations** | `recommendation_service.py` | Remaining daily macros and preferences | Meal suggestions with macro math |
 | **Progress evaluator** | `progress_evaluator_service.py` | Weeks of weight logs and average intake | Linear-regression trend vs. expected change (7,700 kcal ≈ 1 kg), classified as on track, plateau or off track, plus a proposed calorie adjustment |
@@ -231,7 +233,7 @@ Everything is under `/api/v1`. The full, interactive list is at `/docs`.
 | `POST` | `/foods/manual` | Add a custom food |
 | `POST` | `/scan/label` | Label photo to parsed nutrition (Gemini Vision) |
 | `POST` | `/scan/confirm` | Save a reviewed scan as a food |
-| `POST` | `/foods/label-scan` | Queue a label scan on Celery, poll `/foods/label-scan/{scan_id}` |
+| `POST` | `/foods/label-scan` | Placeholder for queued scans. Returns a pending status; the app uses `/scan/label` |
 | `GET` / `POST` | `/logs/daily` | A day's entries with macro totals / add an entry |
 | `PUT` / `DELETE` | `/logs/daily/{log_id}` | Edit or remove an entry |
 | `GET` | `/logs/analytics` | Daily trends for the charts |
